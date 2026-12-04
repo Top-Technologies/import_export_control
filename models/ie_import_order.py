@@ -37,7 +37,15 @@ class IeImportOrder(models.Model):
     expected_shipment = fields.Date(string='Expected Shipment Date', required=True, tracking=True)
     expected_arrival = fields.Date(string='Expected Arrival Date', required=True, tracking=True)
     payment_method = fields.Selection(PAYMENT_METHODS, string='Payment Method', required=True, tracking=True)
-    bank_id = fields.Many2one('res.bank', string='Bank', required=True, tracking=True)
+    lc_bank_source = fields.Selection([
+        ('dollar_balance', 'Dollar Balance Bank'),
+        ('odoo_default', 'Odoo Default Bank / Journal'),
+    ], string='LC Bank Source', default='dollar_balance', tracking=True)
+    bank_id = fields.Many2one('res.bank', string='Bank', tracking=True)
+    journal_id = fields.Many2one(
+        'account.journal', string='Bank Journal',
+        domain="[('type', '=', 'bank')]", check_company=True, tracking=True,
+    )
     user_id = fields.Many2one('res.users', string='Responsible Officer', required=True, default=lambda self: self.env.user, tracking=True, check_company=True)
     state = fields.Selection(IMPORT_STATES, default='draft', required=True, tracking=True, copy=False, index=True)
     hold_state = fields.Char(copy=False)
@@ -399,6 +407,20 @@ class IeImportOrder(models.Model):
         if new_state == 'approved':
             self._ie_ensure_letter_of_credit()
 
+    @api.onchange('journal_id')
+    def _onchange_journal_id(self):
+        if self.journal_id and self.journal_id.bank_id:
+            self.bank_id = self.journal_id.bank_id
+
+    @api.constrains('payment_method', 'lc_bank_source', 'bank_id', 'journal_id')
+    def _check_bank_selection(self):
+        for order in self:
+            if order.payment_method == 'lc' and order.lc_bank_source == 'odoo_default':
+                if not order.bank_id and not order.journal_id:
+                    raise ValidationError(_("Select a Bank or a Bank Journal for the LC."))
+            elif not order.bank_id:
+                raise ValidationError(_("Bank is required."))
+
     def _ie_ensure_letter_of_credit(self):
         """Create the letter of credit once the import order is approved.
 
@@ -408,13 +430,20 @@ class IeImportOrder(models.Model):
         for order in self:
             if order.payment_method != 'lc' or order.lc_ids:
                 continue
-            if not order.bank_id or not order.partner_id or not order.company_id.partner_id:
+            bank = order.bank_id or order.journal_id.bank_id
+            if order.lc_bank_source == 'dollar_balance' and not bank:
+                continue
+            if order.lc_bank_source == 'odoo_default' and not (bank or order.journal_id):
+                continue
+            if not order.partner_id or not order.company_id.partner_id:
                 continue
             today = fields.Date.context_today(order)
             lc = self.env['ie.lc'].sudo().create({
                 'name': 'LC/%s' % order.name,
                 'lc_type': 'sight',
-                'bank_id': order.bank_id.id,
+                'lc_bank_source': order.lc_bank_source or 'dollar_balance',
+                'bank_id': bank.id if bank else False,
+                'journal_id': order.journal_id.id if order.journal_id else False,
                 'applicant_id': order.company_id.partner_id.id,
                 'beneficiary_id': order.partner_id.id,
                 'amount': order.amount_total,
@@ -1313,7 +1342,7 @@ class IeImportOrderLine(models.Model):
     product_id = fields.Many2one('product.product', required=True, check_company=True)
     product_code = fields.Char(related='product_id.default_code', string='Product Code')
     categ_id = fields.Many2one(related='product_id.categ_id', string='Product Category')
-    hs_code_id = fields.Many2one('ie.hs.code', string='HS Code', required=True)
+    hs_code_id = fields.Many2one('ie.hs.code', string='HS Code')
     quantity = fields.Float(required=True, digits='Product Unit of Measure')
     uom_id = fields.Many2one('uom.uom', required=True)
     price_unit = fields.Float(required=True, digits='Product Price')
@@ -1346,7 +1375,7 @@ class IeImportOrderLine(models.Model):
     @api.constrains('product_id', 'hs_code_id')
     def _check_hs(self):
         for line in self:
-            if not line.product_id.ie_hs_code_id or line.product_id.ie_hs_code_id != line.hs_code_id:
+            if line.product_id.ie_hs_code_id and line.hs_code_id and line.product_id.ie_hs_code_id != line.hs_code_id:
                 raise ValidationError(_("HS code on the line must be the HS code set on product %s.", line.product_id.display_name))
 
     @api.model_create_multi
