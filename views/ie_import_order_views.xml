@@ -89,7 +89,9 @@
                             <field name="amount_total"/>
                             <field name="incoterm_id" readonly="state != 'draft'"/>
                             <field name="payment_method" readonly="state != 'draft'"/>
-                            <field name="bank_id" readonly="state != 'draft'"/>
+                            <field name="lc_bank_source" invisible="payment_method != 'lc'" readonly="state != 'draft'"/>
+                            <field name="journal_id" invisible="payment_method != 'lc' or lc_bank_source != 'odoo_default'" readonly="state != 'draft'"/>
+                            <field name="bank_id" required="payment_method != 'lc' or lc_bank_source == 'dollar_balance'" readonly="state != 'draft'"/>
                             <field name="expected_shipment" readonly="state != 'draft'"/>
                             <field name="expected_arrival" readonly="state != 'draft'"/>
                             <field name="user_id" readonly="state != 'draft'"/>
