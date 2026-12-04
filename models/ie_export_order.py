@@ -1283,7 +1283,7 @@ class IeExportOrderLine(models.Model):
     order_id = fields.Many2one('ie.export.order', required=True, ondelete='cascade', index=True)
     product_id = fields.Many2one('product.product', required=True, check_company=True)
     product_code = fields.Char(related='product_id.default_code', string='Product Code')
-    hs_code_id = fields.Many2one('ie.hs.code', string='HS Code', required=True)
+    hs_code_id = fields.Many2one('ie.hs.code', string='HS Code')
     grade = fields.Char()
     quality_specification = fields.Text(string='Quality Specification')
     quantity = fields.Float(required=True, digits='Product Unit of Measure')
@@ -1386,7 +1386,7 @@ class IeExportOrderLine(models.Model):
     @api.constrains('product_id', 'hs_code_id')
     def _check_hs(self):
         for line in self:
-            if not line.product_id.ie_hs_code_id or line.product_id.ie_hs_code_id != line.hs_code_id:
+            if line.product_id.ie_hs_code_id and line.hs_code_id and line.product_id.ie_hs_code_id != line.hs_code_id:
                 raise ValidationError(_("HS code on the line must be the HS code set on product %s.", line.product_id.display_name))
 
     @api.model_create_multi
@@ -1545,7 +1545,6 @@ class IeExportOpportunity(models.Model):
                 (_('Port of loading'), opp.port_loading),
                 (_('Destination port'), opp.port_destination),
                 (_('Unit of measure'), opp.uom_id or opp.product_id.uom_id),
-                (_('HS code on the product'), opp.product_id.ie_hs_code_id),
             ):
                 if not value:
                     missing.append(label)
