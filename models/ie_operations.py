@@ -650,7 +650,7 @@ class IeTransactionException(models.Model):
 
     def action_approve(self):
         for item in self:
-            if not self.env.su and not self.env.user.has_group('import_export_control.group_ie_management'):
+            if not self.env.su and not self.env.user.ie_has_company_group('import_export_control.group_ie_management', item.company_id):
                 raise UserError(_("Only management can approve a transaction exception."))
             if item.requester_id == self.env.user and not self.env.su:
                 raise UserError(_("The requester cannot approve the exception."))

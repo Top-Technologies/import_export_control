@@ -150,4 +150,27 @@
             </xpath>
         </field>
     </record>
+    <record id="view_users_form_ie" model="ir.ui.view">
+        <field name="name">res.users.form.ie</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Import &amp; Export Access" name="ie_company_access">
+                    <group>
+                        <field name="ie_department_id"/>
+                    </group>
+                    <field name="ie_company_access_ids">
+                        <list editable="bottom">
+                            <field name="company_id"/>
+                            <field name="category_id" column_invisible="1"/>
+                            <field name="group_ids" widget="many2many_tags"/>
+                            <field name="department_id"/>
+                            <field name="active"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
 </odoo>

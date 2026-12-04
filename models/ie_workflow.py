@@ -124,10 +124,13 @@ class IeWorkflowMixin(models.AbstractModel):
         return mapping.get(state)
 
     def _ie_check_group(self, xmlid):
-        if self.env.su:
+        if self.env.su or not xmlid:
             return
-        if xmlid and not self.env.user.has_group(xmlid):
-            raise UserError(_("You are not allowed to perform this step."))
+        user = self.env.user
+        companies = self.mapped('company_id') if 'company_id' in self._fields else self.env.company
+        for company in companies or [self.env.company]:
+            if not user.ie_has_company_group(xmlid, company):
+                raise UserError(_("You are not allowed to perform this step."))
 
     def _ie_check_compliance_user(self):
         """Control & Compliance and the module administrator may complete the gate.
@@ -137,7 +140,8 @@ class IeWorkflowMixin(models.AbstractModel):
         if self.env.su:
             return
         user = self.env.user
-        if user.has_group('import_export_control.group_ie_compliance') or user.has_group('import_export_control.group_ie_admin'):
+        company = self.company_id if 'company_id' in self._fields and len(self) == 1 else self.env.company
+        if user.ie_has_company_group('import_export_control.group_ie_compliance', company) or user.ie_has_company_group('import_export_control.group_ie_admin', company):
             return
         raise UserError(_("Only Control & Compliance or an administrator can complete this step."))
 
@@ -149,7 +153,8 @@ class IeWorkflowMixin(models.AbstractModel):
         if self.env.su:
             return
         user = self.env.user
-        if user.has_group('import_export_control.group_ie_finance') or user.has_group('import_export_control.group_ie_admin'):
+        company = self.company_id if 'company_id' in self._fields and len(self) == 1 else self.env.company
+        if user.ie_has_company_group('import_export_control.group_ie_finance', company) or user.ie_has_company_group('import_export_control.group_ie_admin', company):
             return
         raise UserError(_("Only Finance or an administrator can approve foreign currency."))
 

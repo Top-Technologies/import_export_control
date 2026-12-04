@@ -291,7 +291,11 @@ class IeImportOrder(models.Model):
         for order in self:
             if order.category_id.code != 'MCH':
                 raise UserError(_("A technical check is required only for machinery."))
-            if not (self.env.su or self.env.user.has_group('import_export_control.group_ie_quality') or self.env.user.has_group('import_export_control.group_ie_procurement')):
+            if not (
+                self.env.su
+                or self.env.user.ie_has_company_group('import_export_control.group_ie_quality', order.company_id)
+                or self.env.user.ie_has_company_group('import_export_control.group_ie_procurement', order.company_id)
+            ):
                 raise UserError(_("Only Procurement or Quality can record the technical check."))
             order._ie_check_not_maker()
             order.write({
@@ -314,8 +318,8 @@ class IeImportOrder(models.Model):
             raise UserError(_("Transfer the goods after they have been received."))
         if not (
             self.env.su
-            or self.env.user.has_group('import_export_control.group_ie_warehouse')
-            or self.env.user.has_group('import_export_control.group_ie_officer')
+            or self.env.user.ie_has_company_group('import_export_control.group_ie_warehouse', self.company_id)
+            or self.env.user.ie_has_company_group('import_export_control.group_ie_officer', self.company_id)
         ):
             raise UserError(_("Only a warehouse user or an officer can transfer goods to the requesting unit."))
         unit = self.requesting_unit_id
@@ -615,7 +619,7 @@ class IeImportOrder(models.Model):
             if (
                 order.create_uid == self.env.user
                 and not self.env.su
-                and not self.env.user.has_group('import_export_control.group_ie_admin')
+                and not self.env.user.ie_has_company_group('import_export_control.group_ie_admin', order.company_id)
             ):
                 raise UserError(_("The order creator cannot sign the reconciliation."))
             order.write({
@@ -630,7 +634,7 @@ class IeImportOrder(models.Model):
             if order.state != 'received':
                 raise UserError(_("Control & Compliance signs the order after the goods are received."))
             order._ie_check_compliance_user()
-            if not self.env.su and not self.env.user.has_group('import_export_control.group_ie_admin'):
+            if not self.env.su and not self.env.user.ie_has_company_group('import_export_control.group_ie_admin', order.company_id):
                 order._ie_check_not_maker()
                 if order.finance_signed_by_id == self.env.user:
                     raise UserError(_("Finance and Control & Compliance must be different people."))

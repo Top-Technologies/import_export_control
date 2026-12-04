@@ -697,7 +697,7 @@ class IeExportOrder(models.Model):
             if (
                 order.create_uid == self.env.user
                 and not self.env.su
-                and not self.env.user.has_group('import_export_control.group_ie_admin')
+                and not self.env.user.ie_has_company_group('import_export_control.group_ie_admin', order.company_id)
             ):
                 raise UserError(_("The order creator cannot sign the reconciliation."))
             order.write({'finance_signed_by_id': self.env.user.id, 'finance_signed_on': fields.Datetime.now()})
@@ -709,7 +709,7 @@ class IeExportOrder(models.Model):
             if order.state != 'proceeds':
                 raise UserError(_("Control & Compliance signs after proceeds are recorded."))
             order._ie_check_compliance_user()
-            if not self.env.su and not self.env.user.has_group('import_export_control.group_ie_admin'):
+            if not self.env.su and not self.env.user.ie_has_company_group('import_export_control.group_ie_admin', order.company_id):
                 order._ie_check_not_maker()
                 if order.finance_signed_by_id == self.env.user:
                     raise UserError(_("Finance and Control & Compliance must be different people."))

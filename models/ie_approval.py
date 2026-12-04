@@ -116,7 +116,7 @@ class ApprovalRequest(models.Model):
                 raise UserError(_("You are not a configured approver for this stage."))
             if not configured:
                 group_xmlid = order._ie_state_group(request.ie_stage_code) if request.ie_stage_code else False
-                if group_xmlid and not self.env.su and not self.env.user.has_group(group_xmlid):
+                if group_xmlid and not self.env.su and not self.env.user.ie_has_company_group(group_xmlid, order.company_id):
                     raise UserError(_("Your access rights do not allow this approval step."))
 
     def action_approve(self, approver=None):

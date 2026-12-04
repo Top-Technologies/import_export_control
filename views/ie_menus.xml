@@ -28,4 +28,5 @@
     <menuitem id="menu_ie_docs" name="Document Requirements" parent="menu_ie_config" action="action_ie_document_type"/>
     <menuitem id="menu_ie_qtemplate" name="Quality Templates" parent="menu_ie_config" action="action_ie_quality_template"/>
     <menuitem id="menu_ie_stages" name="Approval Stages" parent="menu_ie_config" action="action_ie_approval_stage"/>
+    <menuitem id="menu_ie_company_user_access" name="User Access by Company" parent="menu_ie_config" action="action_ie_company_user_access"/>
 </odoo>
