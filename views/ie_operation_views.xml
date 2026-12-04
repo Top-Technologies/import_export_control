@@ -16,7 +16,9 @@
                         <group>
                             <field name="name"/>
                             <field name="lc_type"/>
-                            <field name="bank_id"/>
+                            <field name="lc_bank_source"/>
+                            <field name="journal_id" invisible="lc_bank_source != 'odoo_default'"/>
+                            <field name="bank_id" required="lc_bank_source == 'dollar_balance'"/>
                             <field name="applicant_id"/>
                             <field name="beneficiary_id"/>
                             <field name="import_order_id"/>
@@ -75,6 +77,7 @@
                 <field name="retention_currency_id" column_invisible="1"/>
                 <field name="current_balance"/>
                 <field name="current_currency_id" column_invisible="1"/>
+                <field name="exchange_rate"/>
             </list>
         </field>
     </record>
@@ -89,6 +92,7 @@
                             <field name="name"/>
                             <field name="bank_id"/>
                             <field name="amount"/>
+                            <field name="exchange_rate"/>
                         </group>
                         <group>
                             <field name="retention_balance"/>
