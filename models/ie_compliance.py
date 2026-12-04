@@ -109,7 +109,10 @@ class IeComplianceGate(models.Model):
                 return ('fail', _('Contract is expired.'))
             return ('pass', order.contract_no)
         if code == 'hs':
-            bad = order.line_ids.filtered(lambda line: line.hs_code_id != line.product_id.ie_hs_code_id)
+            bad = order.line_ids.filtered(
+                lambda line: line.product_id.ie_hs_code_id and line.hs_code_id
+                and line.hs_code_id != line.product_id.ie_hs_code_id
+            )
             return ('fail', _('HS code does not match the product.')) if bad else ('pass', _('HS codes match the products.'))
         if code == 'quantity':
             return ('pass', _('Quantities are positive.')) if order.line_ids else ('fail', _('No lines.'))
