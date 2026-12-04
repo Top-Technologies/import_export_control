@@ -18,7 +18,15 @@ class IeLc(models.Model):
         ('usance', 'Usance'),
         ('standby', 'Standby'),
     ], required=True, default='sight', tracking=True)
-    bank_id = fields.Many2one('res.bank', required=True, tracking=True)
+    lc_bank_source = fields.Selection([
+        ('dollar_balance', 'Dollar Balance Bank'),
+        ('odoo_default', 'Odoo Default Bank / Journal'),
+    ], string='LC Bank Source', default='dollar_balance', required=True, tracking=True)
+    bank_id = fields.Many2one('res.bank', tracking=True)
+    journal_id = fields.Many2one(
+        'account.journal', string='Bank Journal',
+        domain="[('type', '=', 'bank')]", check_company=True, tracking=True,
+    )
     applicant_id = fields.Many2one('res.partner', string='Applicant', required=True)
     beneficiary_id = fields.Many2one('res.partner', string='Beneficiary', required=True)
     amount = fields.Monetary(required=True, tracking=True)
@@ -45,6 +53,19 @@ class IeLc(models.Model):
     _sql_constraints = [
         ('name_company_uniq', 'unique(name, company_id)', 'The LC number must be unique per company.'),
     ]
+
+    @api.onchange('journal_id')
+    def _onchange_journal_id(self):
+        if self.journal_id and self.journal_id.bank_id:
+            self.bank_id = self.journal_id.bank_id
+
+    @api.constrains('lc_bank_source', 'bank_id', 'journal_id')
+    def _check_bank_source(self):
+        for lc in self:
+            if lc.lc_bank_source == 'dollar_balance' and not lc.bank_id:
+                raise ValidationError(_("Bank is required when using Dollar Balance."))
+            if lc.lc_bank_source == 'odoo_default' and not (lc.bank_id or lc.journal_id):
+                raise ValidationError(_("Select a Bank or a Bank Journal for Odoo Default LC."))
 
     @api.constrains('issue_date', 'expiry_date', 'latest_shipment')
     def _check_dates(self):
@@ -101,7 +122,7 @@ class IeLc(models.Model):
 
     def _ie_draw_dollar_balance(self, sign):
         """Reduce the dollar balance when sign is -1, and put it back when sign is 1."""
-        for lc in self:
+        for lc in self.filtered(lambda r: r.lc_bank_source == 'dollar_balance'):
             balance = lc._ie_dollar_balance()
             balance._ie_add_retention(sign * lc._ie_retention_amount(balance), lc.issue_date)
 
@@ -126,7 +147,7 @@ class IeLc(models.Model):
         return records
 
     def write(self, vals):
-        watched = {'amount', 'currency_id', 'bank_id', 'company_id'} & set(vals)
+        watched = {'amount', 'currency_id', 'bank_id', 'company_id', 'lc_bank_source'} & set(vals)
         if watched:
             self._ie_draw_dollar_balance(1)
         result = super().write(vals)
@@ -206,8 +227,27 @@ class IeDollarBalance(models.Model):
         string='Amount', currency_field='retention_currency_id',
         compute='_compute_amount', store=True,
     )
+    exchange_rate = fields.Float(
+        string='Exchange Rate', compute='_compute_exchange_rate', digits=(12, 6),
+        help='Current conversion rate from Retention Currency to Current Currency.',
+    )
     company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company, index=True)
     line_ids = fields.One2many('ie.dollar.balance.line', 'balance_id', string='Receipts')
+
+    @api.depends('retention_currency_id', 'current_currency_id', 'company_id')
+    def _compute_exchange_rate(self):
+        today = fields.Date.context_today(self)
+        Currency = self.env['res.currency']
+        for balance in self:
+            if balance.retention_currency_id and balance.current_currency_id:
+                balance.exchange_rate = Currency._get_conversion_rate(
+                    balance.retention_currency_id,
+                    balance.current_currency_id,
+                    balance.company_id or self.env.company,
+                    today,
+                )
+            else:
+                balance.exchange_rate = 0.0
 
     @api.depends('line_ids.amount', 'line_ids.currency_id', 'line_ids.paid_date', 'retention_currency_id')
     def _compute_amount(self):
