@@ -144,14 +144,14 @@ class IeComplianceGate(models.Model):
         if code == 'quality':
             checks = self.env['quality.check'].search([('ie_export_order_id', '=', order.id)])
             if not checks:
-                return ('na', _('Quality checks are created at the quality stage.'))
+                return ('na', _('Quality checks are created at Finance Review.'))
             if any(check.quality_state == 'fail' for check in checks):
                 return ('fail', _('A quality check failed.'))
             if any(check.quality_state == 'none' for check in checks):
                 return ('pass', _('Open quality checks are not required.'))
             return ('pass', _('Quality checks passed.'))
         if code == 'customs':
-            if order.state in ('draft', 'sales_request', 'stock_verification', 'quality_verification', 'finance', 'compliance', 'management'):
+            if order.state in ('draft', 'finance', 'compliance', 'management'):
                 return ('na', _('Customs is checked again before shipment.'))
             cleared = order.customs_ids.filtered(lambda customs: customs.state == 'cleared')
             return ('pass', _('Customs cleared.')) if cleared else ('fail', _('Customs is not cleared.'))
@@ -206,10 +206,11 @@ class IeComplianceGate(models.Model):
             if gate.state != 'draft':
                 raise UserError(_("The gate is already finalized."))
             gate._ie_order()._ie_check_compliance_user()
+            admin = gate._ie_order()._ie_is_admin()
             pending = gate.line_ids.filtered(lambda line: line.mandatory and line.result not in ('pass', 'fail', 'na'))
-            if pending:
+            if pending and not admin:
                 raise UserError(_("Complete every mandatory check."))
-            failed = gate.line_ids.filtered(lambda line: line.mandatory and line.result == 'fail')
+            failed = gate.env['ie.compliance.gate.line'] if admin else gate.line_ids.filtered(lambda line: line.mandatory and line.result == 'fail')
             if gate.order_type == 'import':
                 gate.result = 'exception' if failed else 'compliant'
             else:

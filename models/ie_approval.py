@@ -106,7 +106,7 @@ class ApprovalRequest(models.Model):
     def _ie_check_sod(self):
         for request in self:
             order = request._ie_order()
-            if not order:
+            if not order or order._ie_is_admin():
                 continue
             if self.env.user == request.request_owner_id or self.env.user == order.create_uid:
                 raise UserError(_("The maker of this order cannot approve or refuse it."))

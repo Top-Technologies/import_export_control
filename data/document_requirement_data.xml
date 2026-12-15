@@ -5,7 +5,7 @@
         <field name="code">purchase_request</field>
         <field name="order_type">import</field>
         <field name="sequence">10</field>
-        <field name="blocking_state">department</field>
+        <field name="blocking_state">finance</field>
         <field name="required" eval="True"/>
     </record>
     <record id="doc_imp_plan" model="ie.document.type">
@@ -13,21 +13,21 @@
         <field name="code">procurement_plan</field>
         <field name="order_type">import</field>
         <field name="sequence">20</field>
-        <field name="blocking_state">department</field>
+        <field name="blocking_state">finance</field>
     </record>
     <record id="doc_imp_quote" model="ie.document.type">
         <field name="name">Quotation</field>
         <field name="code">quotation</field>
         <field name="order_type">import</field>
         <field name="sequence">30</field>
-        <field name="blocking_state">procurement</field>
+        <field name="blocking_state">finance</field>
     </record>
     <record id="doc_imp_pi" model="ie.document.type">
         <field name="name">Proforma Invoice</field>
         <field name="code">proforma</field>
         <field name="order_type">import</field>
         <field name="sequence">40</field>
-        <field name="blocking_state">procurement</field>
+        <field name="blocking_state">finance</field>
     </record>
     <record id="doc_imp_po" model="ie.document.type">
         <field name="name">Purchase Order</field>
@@ -112,14 +112,14 @@
         <field name="code">sales_contract</field>
         <field name="order_type">export</field>
         <field name="sequence">10</field>
-        <field name="blocking_state">sales_request</field>
+        <field name="blocking_state">finance</field>
     </record>
     <record id="doc_exp_pi" model="ie.document.type">
         <field name="name">Proforma Invoice</field>
         <field name="code">proforma</field>
         <field name="order_type">export</field>
         <field name="sequence">20</field>
-        <field name="blocking_state">sales_request</field>
+        <field name="blocking_state">finance</field>
     </record>
     <record id="doc_exp_invoice" model="ie.document.type">
         <field name="name">Commercial Invoice</field>
@@ -133,14 +133,14 @@
         <field name="code">packing_list</field>
         <field name="order_type">export</field>
         <field name="sequence">40</field>
-        <field name="blocking_state">stock_verification</field>
+        <field name="blocking_state">finance</field>
     </record>
     <record id="doc_exp_quality" model="ie.document.type">
         <field name="name">Quality Certificate</field>
         <field name="code">quality_certificate</field>
         <field name="order_type">export</field>
         <field name="sequence">50</field>
-        <field name="blocking_state">quality_verification</field>
+        <field name="blocking_state">finance</field>
     </record>
     <record id="doc_exp_permit" model="ie.document.type">
         <field name="name">Export Permit/Licence</field>

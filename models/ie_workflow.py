@@ -123,8 +123,21 @@ class IeWorkflowMixin(models.AbstractModel):
         mapping = IMPORT_STATE_GROUPS if self._ie_order_kind() == 'import' else EXPORT_STATE_GROUPS
         return mapping.get(state)
 
+    def _ie_is_admin(self):
+        """Module administrators bypass role, maker and control checks.
+
+        Superuser calls are internal and do not count as this role.
+        """
+        if self.env.su:
+            return False
+        user = self.env.user
+        companies = self.mapped('company_id') if 'company_id' in self._fields else self.env['res.company']
+        if not companies:
+            return user.ie_has_company_group('import_export_control.group_ie_admin', self.env.company)
+        return all(user.ie_has_company_group('import_export_control.group_ie_admin', company) for company in companies)
+
     def _ie_check_group(self, xmlid):
-        if self.env.su or not xmlid:
+        if self.env.su or not xmlid or self._ie_is_admin():
             return
         user = self.env.user
         companies = self.mapped('company_id') if 'company_id' in self._fields else self.env.company
@@ -160,7 +173,7 @@ class IeWorkflowMixin(models.AbstractModel):
 
     def _ie_check_not_maker(self):
         self.ensure_one()
-        if self.env.su:
+        if self.env.su or self._ie_is_admin():
             return
         if self.create_uid == self.env.user:
             raise UserError(_("The user who created the order cannot review, check or approve it."))
@@ -201,8 +214,85 @@ class IeWorkflowMixin(models.AbstractModel):
             inverse: self.id,
         }) for doc_type in types]
 
+    def _ie_pending_approval(self):
+        self.ensure_one()
+        field = 'ie_import_order_id' if self._name == 'ie.import.order' else 'ie_export_order_id'
+        request = self.env['approval.request'].sudo().search([
+            (field, '=', self.id),
+            ('ie_stage_code', '=', self.state),
+            ('request_status', 'in', ('new', 'pending')),
+        ], limit=1)
+        return request.with_env(self.env)
+
+    def _ie_state_approvers(self):
+        """Users who may approve the current stage, excluding the order creator."""
+        self.ensure_one()
+        stage = self.env['ie.approval.stage']._ie_match(self)
+        approvers = stage._ie_configured_approvers() if stage else self.env['res.users']
+        if not approvers:
+            xmlid = self._ie_state_group(self.state)
+            group = self.env.ref(xmlid, raise_if_not_found=False) if xmlid else False
+            approvers = group.users if group else self.env['res.users']
+            approvers = approvers.filtered(lambda user: user.ie_has_company_group(xmlid, self.company_id))
+        return approvers.filtered(lambda user: user.active and user != self.create_uid)
+
     def _ie_open_approval(self):
-        """Approval stages are not required. The order moves without an Approvals request."""
+        """Create and submit the Approvals request for the current stage."""
+        for order in self:
+            if order.state not in order._ie_approval_states() or order._ie_pending_approval():
+                continue
+            stage = self.env['ie.approval.stage']._ie_match(order)
+            if not stage or not stage.category_id:
+                if order._ie_is_admin():
+                    continue
+                raise UserError(_("Configure the approval stage for this step before the order can move here."))
+            company = stage.category_id.company_id
+            approvers = order._ie_state_approvers().filtered(
+                lambda user: not company or company in user.company_ids
+            )
+            if not approvers:
+                if order._ie_is_admin():
+                    continue
+                raise UserError(_("Set approvers on %s. The user who created the order cannot approve it.", stage.display_name))
+            inverse = 'ie_import_order_id' if order._name == 'ie.import.order' else 'ie_export_order_id'
+            partner = order.partner_id
+            if partner.company_id and company and partner.company_id != company:
+                partner = self.env['res.partner']
+            request = self.env['approval.request'].sudo().with_company(company or order.company_id).create({
+                'name': '%s / %s' % (order.name, stage.name),
+                'category_id': stage.category_id.id,
+                'request_owner_id': order.create_uid.id,
+                'partner_id': partner.id,
+                'amount': order.amount_total,
+                'reference': order.name,
+                'reason': stage.name,
+                inverse: order.id,
+                'ie_stage_code': order.state,
+                'ie_approval_stage_id': stage.id,
+            })
+            request.write({'approver_ids': [(5, 0, 0)] + [(0, 0, {
+                'user_id': user.id,
+                'status': 'new',
+                'required': False,
+            }) for user in approvers]})
+            request.action_confirm()
+            order._ie_log('approval', detail=_('Approval request %s submitted for %s.', request.name, stage.name), new_state=order.state)
+        return True
+
+    def _ie_approve_open_request(self):
+        """Approve the open request for this stage. Returns whether a request existed."""
+        self.ensure_one()
+        request = self._ie_pending_approval()
+        if not request:
+            return False
+        if self._ie_is_admin():
+            request.sudo().approver_ids.filtered(
+                lambda line: line.status in ('new', 'pending', 'waiting')
+            ).write({'status': 'approved'})
+            if request.request_status == 'approved':
+                self._ie_on_stage_approved(request)
+            return True
+        request.action_approve()
         return True
 
     def _ie_on_stage_approved(self, request):
@@ -232,7 +322,8 @@ class IeWorkflowMixin(models.AbstractModel):
         """Validate the entry conditions of ``new_state`` and move there."""
         self.ensure_one()
         self._ie_require_documents(new_state)
-        self._ie_before_enter(new_state)
+        if not self._ie_is_admin():
+            self._ie_before_enter(new_state)
         self._ie_set_state(new_state, reason=reason)
         self._ie_after_enter(new_state)
 
@@ -267,16 +358,30 @@ class IeWorkflowMixin(models.AbstractModel):
         if requests:
             requests.action_cancel()
 
-    def action_next_stage(self):
-        """Move the order one step forward. Draft still uses the submit checks."""
+    def action_approve_finance(self):
         for order in self:
-            if order.state == 'draft':
-                order.action_submit()
+            if order.state != 'finance':
+                raise UserError(_("Finance Review is not the current step."))
+            order._ie_check_group('import_export_control.group_ie_finance')
+            order._ie_check_not_maker()
+            order._ie_open_approval()
+            if order._ie_approve_open_request():
                 continue
-            nxt = order._ie_flow_next().get(order.state)
-            if not nxt:
-                raise UserError(_("This order has no next stage."))
-            order._ie_enter_state(nxt, reason=_('Moved to the next stage.'))
+            nxt = order._ie_flow_next().get('finance')
+            order._ie_enter_state(nxt, reason=_('Finance review approved.'))
+        return True
+
+    def action_approve_management(self):
+        for order in self:
+            if order.state != 'management':
+                raise UserError(_("Management Approval is not the current step."))
+            order._ie_check_group('import_export_control.group_ie_management')
+            order._ie_check_not_maker()
+            order._ie_open_approval()
+            if order._ie_approve_open_request():
+                continue
+            nxt = order._ie_flow_next().get('management')
+            order._ie_enter_state(nxt, reason=_('Management approval granted.'))
         return True
 
     def action_return_previous(self, reason):

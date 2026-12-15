@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <menuitem id="menu_ie_root" name="Import &amp; Export" sequence="25" web_icon="import_export_control,static/description/icon.png" groups="import_export_control.group_ie_officer,import_export_control.group_ie_procurement,import_export_control.group_ie_finance,import_export_control.group_ie_warehouse,import_export_control.group_ie_quality,import_export_control.group_ie_compliance,import_export_control.group_ie_management,import_export_control.group_ie_auditor,import_export_control.group_ie_admin"/>
-    <menuitem id="menu_ie_dashboard" name="Dashboard" parent="menu_ie_root" action="action_ie_master_dashboard" sequence="1" groups="import_export_control.group_ie_compliance,import_export_control.group_ie_management,import_export_control.group_ie_auditor"/>
-    <menuitem id="menu_ie_dollar_balance" name="Dollar Balance" parent="menu_ie_root" action="action_ie_dollar_balance" sequence="5" groups="import_export_control.group_ie_officer,import_export_control.group_ie_finance,import_export_control.group_ie_management,import_export_control.group_ie_auditor"/>
+    <menuitem id="menu_ie_dashboard" name="Dashboard" parent="menu_ie_root" action="action_ie_master_dashboard" sequence="1" groups="import_export_control.group_ie_compliance,import_export_control.group_ie_management,import_export_control.group_ie_auditor,import_export_control.group_ie_admin"/>
+    <menuitem id="menu_ie_dollar_balance" name="Dollar Balance" parent="menu_ie_root" action="action_ie_dollar_balance" sequence="5" groups="import_export_control.group_ie_officer,import_export_control.group_ie_finance,import_export_control.group_ie_management,import_export_control.group_ie_auditor,import_export_control.group_ie_admin"/>
     <menuitem id="menu_ie_orders" name="Orders" parent="menu_ie_root" sequence="10"/>
     <menuitem id="menu_ie_import_orders" name="Import Orders" parent="menu_ie_orders" action="action_ie_import_order" sequence="10"/>
     <menuitem id="menu_ie_export_orders" name="Export Orders" parent="menu_ie_orders" action="action_ie_export_order" sequence="20"/>

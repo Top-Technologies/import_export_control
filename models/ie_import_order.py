@@ -249,8 +249,9 @@ class IeImportOrder(models.Model):
                 raise UserError(_("Only a draft import order can be submitted."))
             if not order.line_ids:
                 raise UserError(_("Add at least one product line."))
-            order._ie_check_duplicate()
-            order._ie_enter_state('department', reason=_('Submitted.'))
+            if not order._ie_is_admin():
+                order._ie_check_duplicate()
+            order._ie_enter_state('finance', reason=_('Submitted.'))
         return True
 
     def action_submit_forex(self):
@@ -293,6 +294,7 @@ class IeImportOrder(models.Model):
                 raise UserError(_("A technical check is required only for machinery."))
             if not (
                 self.env.su
+                or order._ie_is_admin()
                 or self.env.user.ie_has_company_group('import_export_control.group_ie_quality', order.company_id)
                 or self.env.user.ie_has_company_group('import_export_control.group_ie_procurement', order.company_id)
             ):
@@ -318,6 +320,7 @@ class IeImportOrder(models.Model):
             raise UserError(_("Transfer the goods after they have been received."))
         if not (
             self.env.su
+            or self._ie_is_admin()
             or self.env.user.ie_has_company_group('import_export_control.group_ie_warehouse', self.company_id)
             or self.env.user.ie_has_company_group('import_export_control.group_ie_officer', self.company_id)
         ):
@@ -360,9 +363,9 @@ class IeImportOrder(models.Model):
 
     def _ie_before_enter(self, new_state):
         self.ensure_one()
-        if new_state == 'ie_review' and self.category_id.code == 'MCH':
+        if new_state == 'compliance' and self.category_id.code == 'MCH':
             if self.technical_result != 'pass' or not self.technical_reviewer_id:
-                raise UserError(_("Machinery requires a passed technical check before Import & Export review."))
+                raise UserError(_("Machinery requires a passed technical check before the compliance gate."))
             if self.technical_reviewer_id == self.create_uid:
                 raise UserError(_("The technical reviewer cannot be the person who created the import order."))
         if new_state == 'bank_lc' and self.payment_method == 'lc':
@@ -570,6 +573,9 @@ class IeImportOrder(models.Model):
         for order in self:
             if order.state != 'compliance':
                 raise UserError(_("The compliance gate is not the current step."))
+            if order._ie_is_admin():
+                order._ie_enter_state('management', reason=_('Completed by the module administrator.'))
+                continue
             order._ie_check_compliance_user()
             gate = order.gate_ids.filtered(lambda item: item.state != 'cancelled')[:1]
             if gate.state == 'done' and gate.result in ('exception', 'hold'):
@@ -732,7 +738,7 @@ class IeImportOrder(models.Model):
 
     def action_create_purchase(self):
         self.ensure_one()
-        if self.state not in IMPORT_UNLOCKED:
+        if self.state not in IMPORT_UNLOCKED and not self._ie_is_admin():
             raise UserError(_("Create the purchase order only after the import order is approved."))
         if self.purchase_ids.filtered(lambda po: po.state != 'cancel'):
             return self.action_view_purchase()
@@ -799,7 +805,7 @@ class IeImportOrder(models.Model):
         if not banks:
             banks = [self.env.ref('import_export_control.demo_bank')]
         stages = [
-            'draft', 'department', 'procurement', 'finance', 'ie_review', 'compliance',
+            'draft', 'finance', 'compliance',
             'management', 'approved', 'bank_lc', 'shipment', 'received', 'closed',
         ]
         late = {'bank_lc', 'shipment', 'received', 'closed'}
@@ -1117,7 +1123,7 @@ class IeImportOrder(models.Model):
             'Demo import on average cost so the landed cost can be validated.',
         ))
         stages = [
-            'draft', 'department', 'procurement', 'finance', 'ie_review', 'compliance',
+            'draft', 'finance', 'compliance',
             'management', 'approved', 'bank_lc', 'shipment', 'received',
         ]
         self._ie_demo_walk(order, stages, 'received')
@@ -1188,7 +1194,7 @@ class IeImportOrder(models.Model):
             _('Foreign currency is submitted. Approve or refuse it from the header.'),
         )
         stages = [
-            'draft', 'department', 'procurement', 'finance', 'ie_review',
+            'draft', 'finance',
             'compliance', 'management', 'approved',
         ]
         self._ie_demo_walk(order, stages, 'approved')

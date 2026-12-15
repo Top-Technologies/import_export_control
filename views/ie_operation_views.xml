@@ -168,7 +168,10 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <field name="state" widget="statusbar"/>
+                    <button name="action_in_transit" type="object" string="In Transit" invisible="state == 'in_transit'"/>
+                    <button name="action_arrived" type="object" string="Arrived" class="btn-primary" invisible="state == 'arrived'"/>
+                    <button name="action_delayed" type="object" string="Delayed" invisible="state == 'delayed'"/>
+                    <field name="state" widget="statusbar" options="{'clickable': true}"/>
                 </header>
                 <sheet>
                     <group>
@@ -339,7 +342,7 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <button name="action_approve" type="object" string="Approve" invisible="state != 'draft'" groups="import_export_control.group_ie_management"/>
+                    <button name="action_approve" type="object" string="Approve" invisible="state != 'draft'" groups="import_export_control.group_ie_management,import_export_control.group_ie_admin"/>
                     <button name="action_back_register" type="object" string="Back-register" invisible="state != 'approved'"/>
                     <field name="state" widget="statusbar"/>
                 </header>
