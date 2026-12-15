@@ -11,10 +11,7 @@ PAYMENT_METHODS = [
 
 IMPORT_STATES = [
     ('draft', 'Draft'),
-    ('department', 'Department Approval'),
-    ('procurement', 'Procurement Verification'),
-    ('finance', 'Finance/Budget Verification'),
-    ('ie_review', 'Import & Export Review'),
+    ('finance', 'Finance Review'),
     ('compliance', 'Control & Compliance Check'),
     ('management', 'Management Approval'),
     ('approved', 'Approved'),
@@ -28,10 +25,7 @@ IMPORT_STATES = [
 
 EXPORT_STATES = [
     ('draft', 'Draft'),
-    ('sales_request', 'Sales/Export Request'),
-    ('stock_verification', 'Stock Verification'),
-    ('quality_verification', 'Quality Verification'),
-    ('finance', 'Finance/Commercial Review'),
+    ('finance', 'Finance Review'),
     ('compliance', 'Control & Compliance Check'),
     ('management', 'Management Approval'),
     ('approved', 'Approved for Shipment'),
@@ -45,17 +39,12 @@ EXPORT_STATES = [
 ]
 
 # States that create an approval.request. Compliance is a gate, not an Approvals record.
-IMPORT_APPROVAL_STATES = ('department', 'procurement', 'finance', 'ie_review', 'management')
-EXPORT_APPROVAL_STATES = (
-    'sales_request', 'stock_verification', 'quality_verification', 'finance', 'management',
-)
+IMPORT_APPROVAL_STATES = ('finance', 'management')
+EXPORT_APPROVAL_STATES = ('finance', 'management')
 
 IMPORT_NEXT = {
-    'draft': 'department',
-    'department': 'procurement',
-    'procurement': 'finance',
-    'finance': 'ie_review',
-    'ie_review': 'compliance',
+    'draft': 'finance',
+    'finance': 'compliance',
     'compliance': 'management',
     'management': 'approved',
     'approved': 'bank_lc',
@@ -66,10 +55,7 @@ IMPORT_NEXT = {
 IMPORT_PREV = {value: key for key, value in IMPORT_NEXT.items()}
 
 EXPORT_NEXT = {
-    'draft': 'sales_request',
-    'sales_request': 'stock_verification',
-    'stock_verification': 'quality_verification',
-    'quality_verification': 'finance',
+    'draft': 'finance',
     'finance': 'compliance',
     'compliance': 'management',
     'management': 'approved',
@@ -86,10 +72,7 @@ IMPORT_UNLOCKED = ('approved', 'bank_lc', 'shipment', 'received', 'closed')
 EXPORT_UNLOCKED = ('approved', 'customs_loading', 'shipped', 'proceeds', 'reconciled', 'closed')
 
 IMPORT_STATE_GROUPS = {
-    'department': 'import_export_control.group_ie_officer',
-    'procurement': 'import_export_control.group_ie_procurement',
     'finance': 'import_export_control.group_ie_finance',
-    'ie_review': 'import_export_control.group_ie_officer',
     'compliance': 'import_export_control.group_ie_compliance',
     'management': 'import_export_control.group_ie_management',
     'bank_lc': 'import_export_control.group_ie_finance',
@@ -99,9 +82,6 @@ IMPORT_STATE_GROUPS = {
 }
 
 EXPORT_STATE_GROUPS = {
-    'sales_request': 'import_export_control.group_ie_officer',
-    'stock_verification': 'import_export_control.group_ie_warehouse',
-    'quality_verification': 'import_export_control.group_ie_quality',
     'finance': 'import_export_control.group_ie_finance',
     'compliance': 'import_export_control.group_ie_compliance',
     'management': 'import_export_control.group_ie_management',

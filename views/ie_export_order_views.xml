@@ -24,22 +24,23 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <button name="action_next_stage" type="object" string="Next Stage" class="btn-primary" invisible="state in ('closed', 'cancelled', 'hold')"/>
                     <button name="action_submit" type="object" string="Submit" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_approve_finance" type="object" string="Finance Approve" class="btn-primary" invisible="state != 'finance'" groups="import_export_control.group_ie_finance,import_export_control.group_ie_admin"/>
                     <button name="action_complete_compliance" type="object" string="Complete Compliance" class="btn-primary" invisible="state != 'compliance'" groups="import_export_control.group_ie_compliance,import_export_control.group_ie_admin"/>
-                    <button name="action_open_customs" type="object" string="Customs / Loading" invisible="state != 'approved'" groups="import_export_control.group_ie_officer"/>
-                    <button name="action_mark_shipped" type="object" string="Mark Shipped" invisible="state != 'customs_loading'" groups="import_export_control.group_ie_officer"/>
-                    <button name="action_mark_proceeds" type="object" string="Proceeds Recorded" invisible="state != 'shipped'" groups="import_export_control.group_ie_finance"/>
+                    <button name="action_approve_management" type="object" string="Management Approve" class="btn-primary" invisible="state != 'management'" groups="import_export_control.group_ie_management,import_export_control.group_ie_admin"/>
+                    <button name="action_open_customs" type="object" string="Customs / Loading" invisible="state != 'approved'" groups="import_export_control.group_ie_officer,import_export_control.group_ie_admin"/>
+                    <button name="action_mark_shipped" type="object" string="Mark Shipped" invisible="state != 'customs_loading'" groups="import_export_control.group_ie_officer,import_export_control.group_ie_admin"/>
+                    <button name="action_mark_proceeds" type="object" string="Proceeds Recorded" invisible="state != 'shipped'" groups="import_export_control.group_ie_finance,import_export_control.group_ie_admin"/>
                     <button name="action_finance_sign" type="object" string="Finance Sign-off" invisible="state != 'proceeds'" groups="import_export_control.group_ie_finance,import_export_control.group_ie_admin"/>
                     <button name="action_compliance_sign" type="object" string="Compliance Sign-off" invisible="state not in ('proceeds', 'reconciled')" groups="import_export_control.group_ie_compliance,import_export_control.group_ie_admin"/>
-                    <button name="action_close" type="object" string="Close" class="btn-primary" invisible="state != 'reconciled'" groups="import_export_control.group_ie_finance"/>
-                    <button name="%(import_export_control.action_ie_reason_wizard)d" type="action" string="Stock Override" context="{'default_action_code': 'override', 'default_export_order_id': id}" invisible="state not in ('draft', 'sales_request')" groups="import_export_control.group_ie_management"/>
+                    <button name="action_close" type="object" string="Close" class="btn-primary" invisible="state != 'reconciled'" groups="import_export_control.group_ie_finance,import_export_control.group_ie_admin"/>
+                    <button name="%(import_export_control.action_ie_reason_wizard)d" type="action" string="Stock Override" context="{'default_action_code': 'override', 'default_export_order_id': id}" invisible="state != 'draft'" groups="import_export_control.group_ie_management,import_export_control.group_ie_admin"/>
                     <button name="%(import_export_control.action_ie_reason_wizard)d" type="action" string="Return" context="{'default_action_code': 'return', 'default_export_order_id': id}" invisible="state in ('draft', 'closed', 'cancelled')"/>
-                    <button name="%(import_export_control.action_ie_reason_wizard)d" type="action" string="Hold" context="{'default_action_code': 'hold', 'default_export_order_id': id}" invisible="state in ('draft', 'hold', 'closed', 'cancelled')" groups="import_export_control.group_ie_compliance"/>
-                    <button name="%(import_export_control.action_ie_reason_wizard)d" type="action" string="Resume" context="{'default_action_code': 'resume', 'default_export_order_id': id}" invisible="state != 'hold'" groups="import_export_control.group_ie_compliance"/>
+                    <button name="%(import_export_control.action_ie_reason_wizard)d" type="action" string="Hold" context="{'default_action_code': 'hold', 'default_export_order_id': id}" invisible="state in ('draft', 'hold', 'closed', 'cancelled')" groups="import_export_control.group_ie_compliance,import_export_control.group_ie_admin"/>
+                    <button name="%(import_export_control.action_ie_reason_wizard)d" type="action" string="Resume" context="{'default_action_code': 'resume', 'default_export_order_id': id}" invisible="state != 'hold'" groups="import_export_control.group_ie_compliance,import_export_control.group_ie_admin"/>
                     <button name="%(import_export_control.action_ie_reason_wizard)d" type="action" string="Amend" context="{'default_action_code': 'amend', 'default_export_order_id': id}" invisible="state in ('draft', 'cancelled', 'closed')"/>
-                    <button name="%(import_export_control.action_ie_reason_wizard)d" type="action" string="Cancel" context="{'default_action_code': 'cancel', 'default_export_order_id': id}" invisible="state in ('closed', 'cancelled')" groups="import_export_control.group_ie_management"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,sales_request,stock_verification,quality_verification,finance,compliance,management,approved,customs_loading,shipped,proceeds,reconciled,closed"/>
+                    <button name="%(import_export_control.action_ie_reason_wizard)d" type="action" string="Cancel" context="{'default_action_code': 'cancel', 'default_export_order_id': id}" invisible="state in ('closed', 'cancelled')" groups="import_export_control.group_ie_management,import_export_control.group_ie_admin"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,finance,compliance,management,approved,customs_loading,shipped,proceeds,reconciled,closed"/>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
@@ -121,7 +122,7 @@
                     </group>
                     <notebook>
                         <page string="Lines" name="lines">
-                            <field name="line_ids" readonly="state not in ('draft', 'sales_request')">
+                            <field name="line_ids" readonly="state != 'draft'">
                                 <list>
                                     <field name="product_id"/>
                                     <field name="product_code"/>
@@ -187,7 +188,7 @@
                             </group>
                         </page>
                         <page string="Quality Parameters" name="quality">
-                            <field name="line_ids" readonly="state not in ('draft', 'sales_request', 'quality_verification')">
+                            <field name="line_ids" readonly="state not in ('draft', 'finance')">
                                 <list>
                                     <field name="product_id"/>
                                     <field name="quality_template_id"/>
@@ -310,8 +311,10 @@
                                 <list create="false" delete="false">
                                     <field name="name"/>
                                     <field name="ie_stage_label"/>
-                                    <field name="request_status"/>
+                                    <field name="request_status" widget="badge"/>
+                                    <field name="user_ids" widget="many2many_tags"/>
                                     <field name="ie_refuse_reason"/>
+                                    <button name="get_formview_action" type="object" string="Open" icon="fa-external-link"/>
                                 </list>
                             </field>
                         </page>

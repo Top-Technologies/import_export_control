@@ -52,7 +52,7 @@
         <field name="name">Module Administrator</field>
         <field name="category_id" ref="module_category_ie"/>
         <field name="implied_ids" eval="[(4, ref('base.group_user')), (4, ref('approvals.group_approval_manager'))]"/>
-        <field name="comment">Configures masters and approval stages. This group does not grant transaction approval.</field>
+        <field name="comment">Full access. Can perform and bypass every import and export control.</field>
     </record>
 
     <record id="rule_ie_import_company" model="ir.rule">

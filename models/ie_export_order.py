@@ -396,7 +396,7 @@ class IeExportOrder(models.Model):
                 order._ie_log('write', detail=_('Stock reservation %s released.', picking.name))
 
     def _ie_release_side_effects(self, target_state):
-        if target_state in ('draft', 'sales_request'):
+        if target_state == 'draft':
             self._ie_release_reservation()
         return True
 
@@ -404,16 +404,20 @@ class IeExportOrder(models.Model):
         self.ensure_one()
         checks = self.env['quality.check'].search([('ie_export_order_id', '=', self.id)])
         if not checks:
-            raise UserError(_("Create the quality checks before quality approval."))
+            raise UserError(_("Create the quality checks before leaving Finance Review."))
         if any(check.quality_state == 'fail' for check in checks):
-            raise UserError(_("A failed quality check blocks shipment approval."))
+            raise UserError(_("A failed quality check blocks the compliance gate."))
 
     def _ie_before_enter(self, new_state):
         self.ensure_one()
-        if new_state == 'stock_verification':
+        if new_state == 'finance':
             self._ie_reserve_stock()
-        if new_state == 'quality_verification':
             self._ie_create_quality_checks()
+        if new_state == 'compliance':
+            self._ie_reserve_stock()
+            if not self.env['quality.check'].search_count([('ie_export_order_id', '=', self.id)]):
+                self._ie_create_quality_checks()
+            self._ie_assert_quality_passed()
         if new_state == 'shipped':
             self._ie_validate_shipment()
         if new_state == 'closed':
@@ -468,7 +472,7 @@ class IeExportOrder(models.Model):
             '|', ('company_id', '=', self.company_id.id), ('company_id', '=', False),
         ], limit=1)
         if not team:
-            raise UserError(_("Create a quality team before quality verification."))
+            raise UserError(_("Create a quality team before the quality checks can be created."))
         test_type = self.env.ref('quality_control.test_type_passfail', raise_if_not_found=False)
         if not test_type:
             test_type = self.env['quality.point.test_type'].search([('technical_name', '=', 'passfail')], limit=1)
@@ -635,17 +639,21 @@ class IeExportOrder(models.Model):
                 raise UserError(_("Only a draft export order can be submitted."))
             if not order.line_ids:
                 raise UserError(_("Add at least one product line."))
-            order._ie_check_duplicate()
-            order._ie_assert_advance()
-            order._ie_assert_quota(include_current=False)
-            order._ie_assert_stock()
-            order._ie_enter_state('sales_request', reason=_('Submitted.'))
+            if not order._ie_is_admin():
+                order._ie_check_duplicate()
+                order._ie_assert_advance()
+                order._ie_assert_quota(include_current=False)
+                order._ie_assert_stock()
+            order._ie_enter_state('finance', reason=_('Submitted.'))
         return True
 
     def action_complete_compliance(self):
         for order in self:
             if order.state != 'compliance':
                 raise UserError(_("The compliance gate is not the current step."))
+            if order._ie_is_admin():
+                order._ie_enter_state('management', reason=_('Completed by the module administrator.'))
+                continue
             order._ie_check_compliance_user()
             gate = order.gate_ids.filtered(lambda item: item.state != 'cancelled')[:1]
             if gate.state == 'done' and gate.result in ('exception', 'hold'):
@@ -684,7 +692,7 @@ class IeExportOrder(models.Model):
             if order.state != 'shipped':
                 raise UserError(_("Record proceeds after shipment."))
             order._ie_check_group('import_export_control.group_ie_finance')
-            if not order.proceeds_ids:
+            if not order.proceeds_ids and not order._ie_is_admin():
                 raise UserError(_("Create an export proceeds record first."))
             order._ie_enter_state('proceeds', reason=_('Proceeds recorded.'))
         return True
@@ -785,7 +793,7 @@ class IeExportOrder(models.Model):
             raise UserError(_("A management reason is required to override the stock check."))
         for order in self:
             order._ie_check_group('import_export_control.group_ie_management')
-            if order.create_uid == self.env.user and not self.env.su:
+            if order.create_uid == self.env.user and not self.env.su and not order._ie_is_admin():
                 raise UserError(_("The order creator cannot override the stock check."))
             order.write({
                 'stock_override': True,
@@ -797,9 +805,9 @@ class IeExportOrder(models.Model):
 
     def action_create_sale(self):
         self.ensure_one()
-        if self.state not in EXPORT_UNLOCKED:
+        if self.state not in EXPORT_UNLOCKED and not self._ie_is_admin():
             raise UserError(_("Create the sales order only after the export order is approved for shipment."))
-        if not self.reservation_picking_id or self.reservation_picking_id.state == 'cancel':
+        if (not self.reservation_picking_id or self.reservation_picking_id.state == 'cancel') and not self._ie_is_admin():
             raise UserError(_("Reserved stock is required before the sales order."))
         if self.sale_ids.filtered(lambda sale: sale.state != 'cancel'):
             return self.action_view_sales()
@@ -872,7 +880,7 @@ class IeExportOrder(models.Model):
         if not buyer or not product or not warehouse:
             return
         stages = [
-            'draft', 'sales_request', 'stock_verification', 'quality_verification', 'finance',
+            'draft', 'finance',
             'compliance', 'management', 'approved', 'customs_loading', 'shipped',
             'proceeds', 'reconciled', 'closed',
         ]
@@ -985,9 +993,8 @@ class IeExportOrder(models.Model):
         order._ie_log('write', detail=_('Demo record prepared at %s.', stage))
 
     def _ie_demo_export_prepare(self, order, next_state):
-        if next_state == 'stock_verification':
+        if next_state == 'finance':
             self._ie_demo_try(order._ie_reserve_stock)
-        if next_state == 'quality_verification':
             self._ie_demo_export_quality(order, passed=True)
         if next_state == 'customs_loading':
             self._ie_demo_export_shipment(order)

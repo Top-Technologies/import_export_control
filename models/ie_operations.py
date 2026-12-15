@@ -78,7 +78,7 @@ class IeLc(models.Model):
     def action_issue(self):
         for lc in self:
             order = lc.import_order_id
-            if order and order.payment_method == 'lc' and order.forex_state != 'approved':
+            if order and order.payment_method == 'lc' and order.forex_state != 'approved' and not order._ie_is_admin():
                 raise UserError(_("Foreign-currency approval is required before this letter of credit can be issued."))
         self.write({'state': 'issued', 'issue_date': fields.Date.context_today(self)})
         self._ie_touch(_('LC issued.'))
@@ -463,6 +463,39 @@ class IeShipment(models.Model):
                 vals['name'] = self.env['ir.sequence'].next_by_code('ie.shipment') or _('New')
         return super().create(vals_list)
 
+    def _ie_set_stage(self, state):
+        labels = dict(self._fields['state'].selection)
+        today = fields.Date.context_today(self)
+        for shipment in self:
+            values = {'state': state}
+            if state == 'in_transit' and not shipment.atd:
+                values['atd'] = today
+            if state == 'arrived' and not shipment.ata:
+                values['ata'] = today
+            shipment.write(values)
+            order = shipment.import_order_id or shipment.export_order_id
+            if order:
+                self.env['ie.audit.log'].ie_log(
+                    order, 'write',
+                    detail=_('Shipment %s is %s.', shipment.name, labels.get(state, state)),
+                )
+                if state == 'delayed':
+                    shipment.activity_schedule(
+                        'mail.mail_activity_data_todo',
+                        user_id=order.user_id.id,
+                        summary=_('Shipment delayed'),
+                    )
+        return True
+
+    def action_in_transit(self):
+        return self._ie_set_stage('in_transit')
+
+    def action_arrived(self):
+        return self._ie_set_stage('arrived')
+
+    def action_delayed(self):
+        return self._ie_set_stage('delayed')
+
     def _ie_container_ready(self):
         """Sea shipments need the container checklist before an export can ship."""
         self.ensure_one()
@@ -650,9 +683,10 @@ class IeTransactionException(models.Model):
 
     def action_approve(self):
         for item in self:
-            if not self.env.su and not self.env.user.ie_has_company_group('import_export_control.group_ie_management', item.company_id):
+            admin = self.env.su or self.env.user.ie_has_company_group('import_export_control.group_ie_admin', item.company_id)
+            if not admin and not self.env.user.ie_has_company_group('import_export_control.group_ie_management', item.company_id):
                 raise UserError(_("Only management can approve a transaction exception."))
-            if item.requester_id == self.env.user and not self.env.su:
+            if item.requester_id == self.env.user and not admin:
                 raise UserError(_("The requester cannot approve the exception."))
             days = item.company_id.ie_backreg_days or 0
             item.write({
