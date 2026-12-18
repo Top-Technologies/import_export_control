@@ -84,6 +84,8 @@
                             <field name="partner_id" readonly="state != 'draft'"/>
                             <field name="country_id" readonly="state != 'draft'"/>
                             <field name="proforma_number" readonly="state != 'draft'"/>
+                            <field name="permit_number" readonly="state in ('closed', 'cancelled')"/>
+                            <field name="lc_number" readonly="state in ('closed', 'cancelled')"/>
                         </group>
                         <group>
                             <field name="currency_id" readonly="state != 'draft'"/>
@@ -274,7 +276,25 @@
                                     <field name="name"/>
                                     <field name="state"/>
                                     <field name="duty_amount"/>
+                                    <field name="insurance_company"/>
+                                    <field name="insurance_number"/>
                                 </list>
+                                <form string="Declaration">
+                                    <group string="Declaration">
+                                        <field name="name"/>
+                                        <field name="state"/>
+                                        <field name="duty_amount"/>
+                                        <field name="tax_amount"/>
+                                        <field name="currency_id" invisible="1"/>
+                                    </group>
+                                    <group string="Insurance">
+                                        <field name="insurance_company"/>
+                                        <field name="insurance_number"/>
+                                        <field name="insurance_cover"/>
+                                        <field name="insurance_date"/>
+                                        <field name="insurance_expiry"/>
+                                    </group>
+                                </form>
                             </field>
                         </page>
                         <page string="Reconciliation" name="reconciliation">

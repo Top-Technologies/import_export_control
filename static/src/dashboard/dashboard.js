@@ -227,7 +227,7 @@ export class IeDashboard extends Component {
                 key: "import_value",
                 icon: "fa-arrow-circle-down",
                 label: _t("Import Value"),
-                kind: "money",
+                kind: "dual",
                 tone: "import",
                 model: "ie.import.order",
                 dated: true,
@@ -237,7 +237,7 @@ export class IeDashboard extends Component {
                 key: "export_value",
                 icon: "fa-arrow-circle-up",
                 label: _t("Export Value"),
-                kind: "money",
+                kind: "dual",
                 tone: "export",
                 model: "ie.export.order",
                 dated: true,
@@ -259,7 +259,7 @@ export class IeDashboard extends Component {
     get importCards() {
         return [
             { key: "import_open", icon: "fa-folder-open-o", label: _t("Open import orders"), model: "ie.import.order", dated: true, excludeStates: ["draft", "closed", "cancelled"] },
-            { key: "import_value", icon: "fa-money", label: _t("Total import value"), kind: "money", model: "ie.import.order", dated: true, excludeStates: ["cancelled"] },
+            { key: "import_value", icon: "fa-money", label: _t("Total import value"), kind: "dual", model: "ie.import.order", dated: true, excludeStates: ["cancelled"] },
             { key: "import_received", icon: "fa-cube", label: _t("Goods received"), model: "ie.import.order", dated: true, states: ["received", "closed"] },
             { key: "import_outstanding", icon: "fa-clock-o", label: _t("Outstanding import orders"), model: "ie.import.order", dated: true, states: ["approved", "bank_lc", "shipment", "received"] },
             { key: "cost_variance", icon: "fa-exchange", label: _t("Import cost variance"), kind: "money", model: "ie.import.order", dated: true, excludeStates: ["cancelled"] },
@@ -270,7 +270,7 @@ export class IeDashboard extends Component {
         return [
             { key: "export_open", icon: "fa-folder-open-o", label: _t("Open export orders"), model: "ie.export.order", dated: true, excludeStates: ["draft", "closed", "cancelled"] },
             { key: "export_count", icon: "fa-list-alt", label: _t("Total export orders"), model: "ie.export.order", dated: true, excludeStates: ["cancelled"] },
-            { key: "export_value", icon: "fa-money", label: _t("Export value"), kind: "money", model: "ie.export.order", dated: true, excludeStates: ["cancelled"] },
+            { key: "export_value", icon: "fa-money", label: _t("Export value"), kind: "dual", model: "ie.export.order", dated: true, excludeStates: ["cancelled"] },
             { key: "export_shipped", icon: "fa-ship", label: _t("Shipped"), model: "ie.export.order", dated: true, states: ["shipped", "proceeds", "reconciled", "closed"] },
             { key: "export_pending_shipment", icon: "fa-truck", label: _t("Pending shipment"), model: "ie.export.order", dated: true, states: ["approved", "customs_loading"] },
             {
@@ -461,6 +461,9 @@ export class IeDashboard extends Component {
     }
 
     formatValue(card) {
+        if (card.kind === "dual") {
+            return this.state.data[`${card.key}_label`] || "";
+        }
         const value = this.state.data[card.key] || 0;
         if (card.kind === "money") {
             return formatMonetary(value, { currencyId: this.state.data.currency_id });
@@ -474,6 +477,9 @@ export class IeDashboard extends Component {
     formatSummaryValue(card) {
         if (card.kind === "score") {
             return `${formatInteger(card.value || 0)}%`;
+        }
+        if (card.kind === "dual") {
+            return this.state.data[`${card.key}_label`] || "";
         }
         const value = this.state.data[card.key] || 0;
         if (card.kind === "money") {

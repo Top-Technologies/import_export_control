@@ -74,6 +74,8 @@
                             <field name="end_customer_id"/>
                             <field name="country_id" readonly="state != 'draft'"/>
                             <field name="contract_no" readonly="state != 'draft'"/>
+                            <field name="permit_number" readonly="state in ('closed', 'cancelled')"/>
+                            <field name="lc_number" readonly="state in ('closed', 'cancelled')"/>
                             <field name="contract_expiry"/>
                             <field name="warehouse_id" readonly="state != 'draft'"/>
                         </group>
@@ -277,7 +279,23 @@
                                 <list>
                                     <field name="name"/>
                                     <field name="state"/>
+                                    <field name="insurance_company"/>
+                                    <field name="insurance_number"/>
                                 </list>
+                                <form string="Declaration">
+                                    <group string="Declaration">
+                                        <field name="name"/>
+                                        <field name="state"/>
+                                        <field name="currency_id" invisible="1"/>
+                                    </group>
+                                    <group string="Insurance">
+                                        <field name="insurance_company"/>
+                                        <field name="insurance_number"/>
+                                        <field name="insurance_cover"/>
+                                        <field name="insurance_date"/>
+                                        <field name="insurance_expiry"/>
+                                    </group>
+                                </form>
                             </field>
                             <field name="proceeds_ids">
                                 <list>
