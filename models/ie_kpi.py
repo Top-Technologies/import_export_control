@@ -9,6 +9,8 @@ For target-zero KPIs, only zero is green.
 import logging
 
 from odoo import _, api, fields, models
+from odoo.exceptions import UserError
+from odoo.tools.misc import formatLang
 
 _logger = logging.getLogger(__name__)
 
@@ -263,9 +265,6 @@ class IeComplianceKpi(models.Model):
         def _sum_count(mapping, states):
             return sum(mapping.get(state, (0, 0.0))[0] for state in states)
 
-        def _sum_amount(mapping):
-            return sum(amount for _count, amount in mapping.values())
-
         open_import_states = [key for key, _label in Import._fields['state'].selection if key not in ('closed', 'cancelled', 'draft')]
         open_export_states = [key for key, _label in Export._fields['state'].selection if key not in ('closed', 'cancelled', 'draft')]
         lc_domain = [('company_id', '=', company.id), ('state', 'in', ('applied', 'issued', 'amended'))]
@@ -325,6 +324,9 @@ class IeComplianceKpi(models.Model):
         )
         landed_cost = landed_rows[0][0] or 0.0 if landed_rows else 0.0
 
+        import_usd, import_birr = self._ie_value_pair(Import, import_domain, company)
+        export_usd, export_birr = self._ie_value_pair(Export, export_domain, company)
+
         def _pipeline(model, mapping):
             selection = model._fields['state']._description_selection(self.env)
             return [{
@@ -336,7 +338,8 @@ class IeComplianceKpi(models.Model):
 
         return {
             'import_open': _sum_count(import_by_state, open_import_states),
-            'import_value': _sum_amount(import_by_state),
+            'import_value': import_birr,
+            'import_value_label': self._ie_value_label(import_usd, import_birr, company),
             'import_received': import_by_state.get('received', (0, 0.0))[0] + import_by_state.get('closed', (0, 0.0))[0],
             'import_outstanding': _sum_count(import_by_state, ('approved', 'bank_lc', 'shipment', 'received')),
             'pending_lc': lc_value[0][1] if lc_value else 0,
@@ -352,7 +355,8 @@ class IeComplianceKpi(models.Model):
             'cost_variance': variance[0][0] or 0.0 if variance else 0.0,
             'export_open': _sum_count(export_by_state, open_export_states),
             'export_count': sum(count for count, _amount in export_by_state.values()),
-            'export_value': _sum_amount(export_by_state),
+            'export_value': export_birr,
+            'export_value_label': self._ie_value_label(export_usd, export_birr, company),
             'soybean_qty': soybean,
             'sesame_qty': sesame,
             'export_shipped': export_by_state.get('shipped', (0, 0.0))[0] + export_by_state.get('proceeds', (0, 0.0))[0] + export_by_state.get('reconciled', (0, 0.0))[0] + export_by_state.get('closed', (0, 0.0))[0],
@@ -375,6 +379,40 @@ class IeComplianceKpi(models.Model):
             'export_pipeline': _pipeline(Export, export_by_state),
             'compliance': self.get_compliance_dashboard(),
         }
+
+    @api.model
+    def _ie_convert(self, amount, source, target, company, conv_date):
+        if not amount:
+            return 0.0
+        if not source or not target or source == target:
+            return amount
+        try:
+            return source._convert(amount, target, company, conv_date)
+        except UserError:
+            return amount
+
+    @api.model
+    def _ie_value_pair(self, model, domain, company):
+        """Sum order totals in US dollars and Ethiopian Birr."""
+        usd = self.env.ref('base.USD', raise_if_not_found=False)
+        birr = self.env['res.currency'].search([('name', '=', 'ETB')], limit=1) or company.currency_id
+        today = fields.Date.context_today(self)
+        usd_total = birr_total = 0.0
+        for order in model.search(domain):
+            amount = order.amount_total or 0.0
+            source = order.currency_id or company.currency_id
+            conv_date = order.date or today
+            usd_total += self._ie_convert(amount, source, usd, company, conv_date)
+            birr_total += self._ie_convert(amount, source, birr, company, conv_date)
+        return usd_total, birr_total
+
+    @api.model
+    def _ie_value_label(self, usd_amount, birr_amount, company):
+        usd = self.env.ref('base.USD', raise_if_not_found=False)
+        birr = self.env['res.currency'].search([('name', '=', 'ETB')], limit=1) or company.currency_id
+        usd_text = formatLang(self.env, usd_amount, currency_obj=usd) if usd else formatLang(self.env, usd_amount)
+        birr_text = formatLang(self.env, birr_amount, currency_obj=birr) if birr else formatLang(self.env, birr_amount)
+        return '%s  ·  %s' % (usd_text, birr_text)
 
     @api.model
     def _ie_load_demo_figures(self):

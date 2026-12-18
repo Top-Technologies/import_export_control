@@ -350,6 +350,89 @@ class IeBankReference(models.Model):
     ]
 
 
+class IeUsdLedger(models.Model):
+    _name = 'ie.usd.ledger'
+    _description = 'USD Balance'
+    _order = 'date, id'
+
+    date = fields.Date(required=True, default=fields.Date.context_today, index=True)
+    person = fields.Char(required=True)
+    amount_in = fields.Monetary(string='In USD', currency_field='currency_id')
+    amount_out = fields.Monetary(string='Out USD', currency_field='currency_id')
+    permit_number = fields.Char(string='Permit No')
+    balance = fields.Monetary(currency_field='currency_id', readonly=True)
+    bank_total = fields.Monetary(
+        string='Bank Total', currency_field='currency_id', readonly=True,
+        help='Total for this bank. In USD is added and Out USD is subtracted.',
+    )
+    reference = fields.Char()
+    bank = fields.Char(required=True)
+    currency_id = fields.Many2one(
+        'res.currency', required=True,
+        default=lambda self: self.env.ref('base.USD', raise_if_not_found=False),
+    )
+    company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company, index=True)
+
+    @api.constrains('amount_in', 'amount_out')
+    def _check_amounts(self):
+        for line in self:
+            if (line.amount_in or 0.0) < 0 or (line.amount_out or 0.0) < 0:
+                raise ValidationError(_("In USD and Out USD cannot be negative."))
+            if not line.amount_in and not line.amount_out:
+                raise ValidationError(_("Enter an amount in In USD or Out USD."))
+
+    def _ie_recompute_balances(self, companies):
+        if self.env.context.get('ie_usd_balance_write'):
+            return
+        usd = self.env.ref('base.USD', raise_if_not_found=False)
+        rounding = usd.rounding if usd else 0.01
+        for company in companies:
+            lines = self.search([('company_id', '=', company.id)], order='date, id')
+            running = 0.0
+            running_by_line = {}
+            total_by_bank = {}
+            for line in lines:
+                net = (line.amount_in or 0.0) - (line.amount_out or 0.0)
+                running += net
+                running_by_line[line.id] = running
+                bank_key = (line.bank or '').strip()
+                total_by_bank[bank_key] = total_by_bank.get(bank_key, 0.0) + net
+            for line in lines:
+                values = {}
+                balance = running_by_line[line.id]
+                bank_total = total_by_bank.get((line.bank or '').strip(), 0.0)
+                if float_compare(line.balance, balance, precision_rounding=rounding):
+                    values['balance'] = balance
+                if float_compare(line.bank_total, bank_total, precision_rounding=rounding):
+                    values['bank_total'] = bank_total
+                if values:
+                    super(IeUsdLedger, line.with_context(ie_usd_balance_write=True)).write(values)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get('bank'):
+                vals['bank'] = vals['bank'].strip()
+        lines = super().create(vals_list)
+        lines._ie_recompute_balances(lines.mapped('company_id'))
+        return lines
+
+    def write(self, vals):
+        if vals.get('bank'):
+            vals['bank'] = vals['bank'].strip()
+        companies = self.mapped('company_id')
+        res = super().write(vals)
+        if not self.env.context.get('ie_usd_balance_write') and {'date', 'amount_in', 'amount_out', 'company_id', 'bank'} & set(vals):
+            self._ie_recompute_balances(companies | self.mapped('company_id'))
+        return res
+
+    def unlink(self):
+        companies = self.mapped('company_id')
+        res = super().unlink()
+        self._ie_recompute_balances(companies)
+        return res
+
+
 class IeDollarBalanceLine(models.Model):
     _name = 'ie.dollar.balance.line'
     _description = 'Dollar Balance Receipt'
@@ -536,6 +619,11 @@ class IeCustomsClearance(models.Model):
     _order = 'id desc'
 
     name = fields.Char(string='Declaration No.', required=True, tracking=True)
+    insurance_company = fields.Char(string='Insurer', tracking=True)
+    insurance_number = fields.Char(string='Policy Number', tracking=True)
+    insurance_cover = fields.Monetary(string='Cover Amount')
+    insurance_date = fields.Date(string='Policy Date')
+    insurance_expiry = fields.Date(string='Policy Expiry')
     direction = fields.Selection([('import', 'Import'), ('export', 'Export')], required=True, default='import')
     hs_code_id = fields.Many2one('ie.hs.code', string='HS Verification')
     duty_amount = fields.Monetary(string='Duties')

@@ -150,6 +150,73 @@
         <field name="view_mode">list,form</field>
     </record>
 
+    <record id="ie_usd_ledger_view_list" model="ir.ui.view">
+        <field name="name">ie.usd.ledger.list</field>
+        <field name="model">ie.usd.ledger</field>
+        <field name="arch" type="xml">
+            <list editable="bottom" expand="1">
+                <field name="date"/>
+                <field name="person"/>
+                <field name="amount_in" sum="Total In"/>
+                <field name="amount_out" sum="Total Out"/>
+                <field name="bank_total"/>
+                <field name="permit_number"/>
+                <field name="balance"/>
+                <field name="reference"/>
+                <field name="bank"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="ie_usd_ledger_view_form" model="ir.ui.view">
+        <field name="name">ie.usd.ledger.form</field>
+        <field name="model">ie.usd.ledger</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="date"/>
+                            <field name="person"/>
+                            <field name="amount_in"/>
+                            <field name="amount_out"/>
+                            <field name="permit_number"/>
+                        </group>
+                        <group>
+                            <field name="balance"/>
+                            <field name="bank_total"/>
+                            <field name="reference"/>
+                            <field name="bank"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="ie_usd_ledger_view_search" model="ir.ui.view">
+        <field name="name">ie.usd.ledger.search</field>
+        <field name="model">ie.usd.ledger</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="person"/>
+                <field name="bank"/>
+                <field name="permit_number"/>
+                <field name="reference"/>
+                <filter name="group_bank" string="Bank" context="{'group_by': 'bank'}"/>
+                <filter name="group_person" string="Person" context="{'group_by': 'person'}"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_ie_usd_ledger" model="ir.actions.act_window">
+        <field name="name">USD Balance</field>
+        <field name="res_model">ie.usd.ledger</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_group_bank': 1}</field>
+    </record>
+
     <record id="action_ie_dollar_balance" model="ir.actions.act_window">
         <field name="name">Dollar Balance</field>
         <field name="res_model">ie.dollar.balance</field>
@@ -243,6 +310,13 @@
                 <sheet>
                     <group>
                         <field name="name"/>
+                        <group string="Insurance">
+                            <field name="insurance_company"/>
+                            <field name="insurance_number"/>
+                            <field name="insurance_cover"/>
+                            <field name="insurance_date"/>
+                            <field name="insurance_expiry"/>
+                        </group>
                         <field name="direction"/>
                         <field name="hs_code_id"/>
                         <field name="currency_id"/>
